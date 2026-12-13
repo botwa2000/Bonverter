@@ -111,10 +111,10 @@ public sealed class ConversionJobQueue(ConversionEngineRegistry registry, ILogge
                 var outputFormat = ImageConversionEngine.NormalizeExtension(request.OutputFormat);
                 var engine = registry.Find(Path.GetExtension(request.InputPath), outputFormat);
                 if (engine is null) throw new NotSupportedException("No installed engine supports this conversion pair.");
+                var actualOutput = ImageConversionEngine.CollisionSafePath(Path.ChangeExtension(request.OutputPath, outputFormat));
+                request = request with { OutputPath = actualOutput, OutputFormat = outputFormat };
                 var reporter = new Progress<double>(p => progress?.Report((request.InputPath, p)));
                 await engine.ConvertAsync(request, reporter, cancellationToken);
-                var actualOutput = Path.ChangeExtension(request.OutputPath, outputFormat);
-                if (!File.Exists(actualOutput)) actualOutput = ImageConversionEngine.CollisionSafePath(actualOutput);
                 results.Add(new(request.InputPath, actualOutput, true));
             }
             catch (OperationCanceledException) { results.Add(new(request.InputPath, request.OutputPath, false, "Cancelled.")); }

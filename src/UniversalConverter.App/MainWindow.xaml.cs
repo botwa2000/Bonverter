@@ -49,7 +49,15 @@ public partial class MainWindow : Window
         try
         {
             var queue = new ConversionJobQueue(_registry, NullLogger<ConversionJobQueue>.Instance);
-            var results = await queue.RunAsync(requests, 2);
+            var progressState = requests.ToDictionary(x => x.InputPath, _ => 0d, StringComparer.OrdinalIgnoreCase);
+            var reporter = new Progress<(string Input, double Progress)>(p =>
+            {
+                progressState[p.Input] = p.Progress;
+                ProgressBar.Value = progressState.Values.Average() * 100;
+                var row = _files.FirstOrDefault(x => x.Path.Equals(p.Input, StringComparison.OrdinalIgnoreCase));
+                if (row is not null) row.Status = $"Converting {(int)(p.Progress * 100)}%";
+            });
+            var results = await queue.RunAsync(requests, 2, reporter);
             foreach (var result in results)
             {
                 var row = _files.First(x => x.Path == result.InputPath); row.Status = result.Success ? "Done" : result.Error ?? "Failed";
