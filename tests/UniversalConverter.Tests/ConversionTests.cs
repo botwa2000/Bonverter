@@ -1,3 +1,4 @@
+using Xunit;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using UniversalConverter.Core;
