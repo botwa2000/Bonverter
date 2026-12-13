@@ -61,8 +61,8 @@ public sealed class ImageConversionEngine : IConversionEngine
                 BitmapSource image = frame;
                 if (request.MaxWidth is > 0 || request.MaxHeight is > 0)
                 {
-                    var widthScale = request.MaxWidth is > 0 ? request.MaxWidth.Value / image.PixelWidth : double.PositiveInfinity;
-                    var heightScale = request.MaxHeight is > 0 ? request.MaxHeight.Value / image.PixelHeight : double.PositiveInfinity;
+                    var widthScale = request.MaxWidth is > 0 ? (double)request.MaxWidth.Value / image.PixelWidth : double.PositiveInfinity;
+                    var heightScale = request.MaxHeight is > 0 ? (double)request.MaxHeight.Value / image.PixelHeight : double.PositiveInfinity;
                     var scale = Math.Min(1d, Math.Min(widthScale, heightScale));
                     if (scale < 1d)
                     {
