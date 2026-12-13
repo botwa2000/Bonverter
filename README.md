@@ -4,7 +4,7 @@ Offline-first Windows 11 x64 desktop converter. Conversion runs locally on your 
 
 ## Phase 1 status
 
-The initial foundation includes a WPF desktop shell, an extensible conversion-engine registry, a bounded asynchronous job queue, local SQLite settings/history storage, and image conversion for PNG, JPEG, WebP, BMP and GIF. The image workflow supports batch input, drag and drop, quality selection and optional max dimensions.
+The initial foundation includes a WPF desktop shell, an extensible conversion-engine registry, a bounded asynchronous job queue, local SQLite settings/history storage, and image conversion using Windows Imaging Component (WIC). The image workflow supports batch input, drag and drop, PNG, JPEG, BMP, GIF and TIFF files, quality selection for JPEG, and optional max dimensions.
 
 Output goes to Pictures\Universal Converter. Existing outputs are preserved by adding a numbered suffix. Unsupported formats are rejected; no server conversion or cloud service is used.
 
@@ -24,10 +24,10 @@ The Windows Actions workflow builds and tests the solution, publishes a self-con
 
 | Category | Implemented formats |
 |---|---|
-| Images | PNG, JPG/JPEG, WebP, BMP, GIF |
+| Images | PNG, JPG/JPEG, BMP, GIF, TIFF |
 
-Only these image formats are implemented in this initial milestone. Animation preservation, RAW/HEIC/AVIF, video, audio, documents, ebooks, archives and technical formats remain planned. Metadata and profiles may not survive every conversion. Review output for your needs.
+Only these image formats are implemented in this initial milestone. Animation preservation and RAW/HEIC/AVIF/WebP, video, audio, documents, ebooks, archives and technical formats remain planned. Metadata and profiles may not survive every conversion. Review output for your needs.
 
 ## Dependencies and licensing
 
-Image conversion uses ImageSharp; local persistence uses Microsoft.Data.Sqlite. Review their licenses and notices before redistributing binaries.
+Image decoding/encoding uses the Windows Imaging Component. Local persistence uses Microsoft.Data.Sqlite (MIT). No third-party image codec is bundled.

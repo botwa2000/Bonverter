@@ -1,12 +1,9 @@
 using System.Collections.Concurrent;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Webp;
-using SixLabors.ImageSharp.Processing;
 
 namespace UniversalConverter.Core;
 
@@ -32,52 +29,70 @@ public sealed class ConversionEngineRegistry(IEnumerable<IConversionEngine> engi
 
 public sealed class ImageConversionEngine : IConversionEngine
 {
-    private static readonly string[] Supported = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"];
-    public string Name => "ImageSharp";
+    private static readonly string[] Supported = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff"];
+    public string Name => "Windows Imaging Component (WIC)";
     public IReadOnlyCollection<ConversionFormat> Formats => Supported.Select(x => new ConversionFormat(x, "Images")).ToArray();
     public bool CanConvert(string inputExtension, string outputExtension) =>
         Supported.Contains(inputExtension, StringComparer.OrdinalIgnoreCase) && Supported.Contains(outputExtension, StringComparer.OrdinalIgnoreCase);
 
-    public async Task ConvertAsync(ConversionRequest request, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    public Task ConvertAsync(ConversionRequest request, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(request.InputPath)) throw new FileNotFoundException("The input file was not found.", request.InputPath);
-        var source = Path.GetFullPath(request.InputPath);
-        var destination = Path.GetFullPath(request.OutputPath);
-        if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Output cannot overwrite the source file.");
-        var extension = NormalizeExtension(request.OutputFormat);
-        if (!CanConvert(Path.GetExtension(source), extension)) throw new NotSupportedException("This image format pair is not supported.");
-        if (!string.Equals(Path.GetExtension(destination), extension, StringComparison.OrdinalIgnoreCase))
-            destination = Path.ChangeExtension(destination, extension);
-        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-        var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".{Guid.NewGuid():N}.tmp");
-        string? finalPath = null;
-        try
+        var sourcePath = Path.GetFullPath(request.InputPath);
+        var outputFormat = NormalizeExtension(request.OutputFormat);
+        var destination = Path.ChangeExtension(Path.GetFullPath(request.OutputPath), outputFormat);
+        if (string.Equals(sourcePath, destination, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Output cannot overwrite the source file.");
+        if (!CanConvert(Path.GetExtension(sourcePath), outputFormat)) throw new NotSupportedException("This image format pair is not supported.");
+        return Task.Run(() =>
         {
-            using var image = await Image.LoadAsync(source, cancellationToken);
-            if (request.MaxWidth is > 0 || request.MaxHeight is > 0)
-            {
-                var width = request.MaxWidth is > 0 ? request.MaxWidth.Value : Math.Max(1, (int)Math.Round(image.Width * (double)request.MaxHeight!.Value / image.Height));
-                var height = request.MaxHeight is > 0 ? request.MaxHeight.Value : Math.Max(1, (int)Math.Round(image.Height * (double)request.MaxWidth!.Value / image.Width));
-                image.Mutate(x => x.Resize(new ResizeOptions { Mode = ResizeMode.Max, Size = new Size(width, height) }));
-            }
-            progress?.Report(.25);
-            IImageEncoder encoder = extension switch
-            {
-                ".jpg" or ".jpeg" => new JpegEncoder { Quality = Math.Clamp(request.Quality, 1, 100) },
-                ".webp" => new WebpEncoder { Quality = Math.Clamp(request.Quality, 1, 100) },
-                ".png" => new PngEncoder(),
-                ".bmp" => new SixLabors.ImageSharp.Formats.Bmp.BmpEncoder(),
-                ".gif" => new SixLabors.ImageSharp.Formats.Gif.GifEncoder(),
-                _ => throw new NotSupportedException($"Output format {extension} is not supported.")
-            };
-            await image.SaveAsync(temporary, encoder, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            progress?.Report(.9);
-            finalPath = CollisionSafePath(destination);
-            File.Move(temporary, finalPath);
-            progress?.Report(1);
-        }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".{Guid.NewGuid():N}.tmp");
+            try
+            {
+                BitmapFrame frame;
+                using (var input = File.OpenRead(sourcePath))
+                {
+                    var decoder = BitmapDecoder.Create(input, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                    frame = decoder.Frames[0];
+                    frame.Freeze();
+                }
+                BitmapSource image = frame;
+                if (request.MaxWidth is > 0 || request.MaxHeight is > 0)
+                {
+                    var widthScale = request.MaxWidth is > 0 ? request.MaxWidth.Value / image.PixelWidth : double.PositiveInfinity;
+                    var heightScale = request.MaxHeight is > 0 ? request.MaxHeight.Value / image.PixelHeight : double.PositiveInfinity;
+                    var scale = Math.Min(1d, Math.Min(widthScale, heightScale));
+                    if (scale < 1d)
+                    {
+                        var resized = new TransformedBitmap(image, new ScaleTransform(scale, scale));
+                        resized.Freeze();
+                        image = resized;
+                    }
+                }
+                progress?.Report(.25);
+                BitmapEncoder encoder = outputFormat switch
+                {
+                    ".jpg" or ".jpeg" => new JpegBitmapEncoder { QualityLevel = Math.Clamp(request.Quality, 1, 100) },
+                    ".png" => new PngBitmapEncoder(),
+                    ".bmp" => new BmpBitmapEncoder(),
+                    ".gif" => new GifBitmapEncoder(),
+                    ".tif" or ".tiff" => new TiffBitmapEncoder(),
+                    _ => throw new NotSupportedException($"Output format {outputFormat} is not supported.")
+                };
+                BitmapFrame outputFrame;
+                try { outputFrame = BitmapFrame.Create(image, frame.Thumbnail, frame.Metadata as BitmapMetadata, frame.ColorContexts); }
+                catch (Exception) { outputFrame = BitmapFrame.Create(image); }
+                encoder.Frames.Add(outputFrame);
+                using (var output = File.Create(temporary)) encoder.Save(output);
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(.9);
+                var actualOutput = CollisionSafePath(destination);
+                File.Move(temporary, actualOutput);
+                progress?.Report(1);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }, cancellationToken);
     }
 
     public static string NormalizeExtension(string format) => format.StartsWith('.') ? format.ToLowerInvariant() : "." + format.ToLowerInvariant();
