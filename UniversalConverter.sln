@@ -1,0 +1,30 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniversalConverter.App", "src\UniversalConverter.App\UniversalConverter.App.csproj", "{48A46A0A-5A90-4D76-9BE1-BA8833301001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniversalConverter.Core", "src\UniversalConverter.Core\UniversalConverter.Core.csproj", "{48A46A0A-5A90-4D76-9BE1-BA8833301002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UniversalConverter.Tests", "tests\UniversalConverter.Tests\UniversalConverter.Tests.csproj", "{48A46A0A-5A90-4D76-9BE1-BA8833301003}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{48A46A0A-5A90-4D76-9BE1-BA8833301001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301002}.Release|Any CPU.Build.0 = Release|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{48A46A0A-5A90-4D76-9BE1-BA8833301003}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
