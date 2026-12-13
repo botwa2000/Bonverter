@@ -121,9 +121,11 @@ public sealed class ConversionJobQueue(ConversionEngineRegistry registry, ILogge
         var results = new ConcurrentBag<ConversionResult>();
         await Task.WhenAll(requests.Select(async request =>
         {
-            await gate.WaitAsync(cancellationToken);
+            var acquired = false;
             try
             {
+                await gate.WaitAsync(cancellationToken);
+                acquired = true;
                 var outputFormat = ImageConversionEngine.NormalizeExtension(request.OutputFormat);
                 var engine = registry.Find(Path.GetExtension(request.InputPath), outputFormat);
                 if (engine is null) throw new NotSupportedException("No installed engine supports this conversion pair.");
@@ -135,7 +137,7 @@ public sealed class ConversionJobQueue(ConversionEngineRegistry registry, ILogge
             }
             catch (OperationCanceledException) { results.Add(new(request.InputPath, request.OutputPath, false, "Cancelled.")); }
             catch (Exception ex) { logger.LogError(ex, "Conversion failed for {InputPath}", request.InputPath); results.Add(new(request.InputPath, request.OutputPath, false, ex.Message)); }
-            finally { gate.Release(); }
+            finally { if (acquired) gate.Release(); }
         }));
         return results.OrderBy(x => x.InputPath, StringComparer.OrdinalIgnoreCase).ToArray();
     }

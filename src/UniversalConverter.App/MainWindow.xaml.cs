@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<QueueFile> _files = [];
     private readonly ConversionEngineRegistry _registry = new([new ImageConversionEngine()]);
     private readonly LocalStore _store = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "UniversalConverter", "converter.db"));
+    private CancellationTokenSource? _conversion;
 
     public MainWindow()
     {
@@ -39,7 +40,8 @@ public partial class MainWindow : Window
     private async void Convert_Click(object sender, RoutedEventArgs e)
     {
         if (_files.Count == 0) { StatusText.Text = "Add one or more supported images first."; return; }
-        ConvertButton.IsEnabled = false; ProgressBar.Value = 0;
+        ConvertButton.IsEnabled = false; CancelButton.IsEnabled = true; ProgressBar.Value = 0;
+        _conversion = new CancellationTokenSource();
         var format = ((System.Windows.Controls.ComboBoxItem)FormatBox.SelectedItem).Content.ToString()!.ToLowerInvariant();
         var destination = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Universal Converter");
         var requests = _files.Where(x => x.Status != "Done").Select(f =>
@@ -57,7 +59,7 @@ public partial class MainWindow : Window
                 var row = _files.FirstOrDefault(x => x.Path.Equals(p.Input, StringComparison.OrdinalIgnoreCase));
                 if (row is not null) row.Status = $"Converting {(int)(p.Progress * 100)}%";
             });
-            var results = await queue.RunAsync(requests, 2, reporter);
+            var results = await queue.RunAsync(requests, 2, reporter, _conversion.Token);
             foreach (var result in results)
             {
                 var row = _files.First(x => x.Path == result.InputPath); row.Status = result.Success ? "Done" : result.Error ?? "Failed";
@@ -67,7 +69,19 @@ public partial class MainWindow : Window
             StatusText.Text = $"Finished: {results.Count(x => x.Success)} converted, {results.Count(x => !x.Success)} failed. Output: {destination}";
         }
         catch (Exception ex) { StatusText.Text = $"Conversion could not complete: {ex.Message}"; }
-        finally { ConvertButton.IsEnabled = true; }
+        catch (OperationCanceledException) { StatusText.Text = "Conversion cancelled."; }
+        finally
+        {
+            _conversion?.Dispose();
+            _conversion = null;
+            ConvertButton.IsEnabled = true;
+            CancelButton.IsEnabled = false;
+        }
+    }
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        _conversion?.Cancel();
+        StatusText.Text = "Cancelling…";
     }
     private static int? Parse(string value) => int.TryParse(value, out var number) && number > 0 ? number : null;
     private void Clear_Click(object sender, RoutedEventArgs e) => _files.Clear();
