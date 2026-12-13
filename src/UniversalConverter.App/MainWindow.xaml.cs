@@ -66,10 +66,13 @@ public partial class MainWindow : Window
                 await _store.AddHistoryAsync(result);
             }
             ProgressBar.Value = 100;
-            StatusText.Text = $"Finished: {results.Count(x => x.Success)} converted, {results.Count(x => !x.Success)} failed. Output: {destination}";
+            var cancelled = results.Any(x => x.Error == "Cancelled.");
+            StatusText.Text = cancelled
+                ? $"Conversion cancelled. {results.Count(x => x.Success)} completed."
+                : $"Finished: {results.Count(x => x.Success)} converted, {results.Count(x => !x.Success)} failed. Output: {destination}";
         }
-        catch (Exception ex) { StatusText.Text = $"Conversion could not complete: {ex.Message}"; }
         catch (OperationCanceledException) { StatusText.Text = "Conversion cancelled."; }
+        catch (Exception ex) { StatusText.Text = $"Conversion could not complete: {ex.Message}"; }
         finally
         {
             _conversion?.Dispose();
